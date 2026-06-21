@@ -3,6 +3,9 @@ const API_KEY = '7c6df79a321c144d149ac2214febf313'; // Necesitarás registrarte 
 const API_BASE_URL = 'https://v3.football.api-sports.io';
 
 // IDs de las ligas que queremos mostrar
+const WORLD_TOURNAMENTS = {
+    'mundial_futbol': { id: 1, name: 'Mundial FIFA 2026' }
+};
 const ARGENTINE_LEAGUES = {
     'primera_division': { id: 128, name: 'Primera División' }, // Liga Profesional Argentina
     'primera_b': { id: 131, name: 'Primera B' }, // Primera B Nacional
@@ -80,10 +83,11 @@ function createMatchCard(match) {
 async function getMatches(leagueId) {
     try {
         // Obtener todos los partidos de la temporada actual y la anterior
-        const currentSeason = 2025;
-        const previousSeason = 2024;
-        
-        // Hacer dos llamadas a la API, una para cada temporada
+        const currentSeason = new Date().getFullYear();
+        const previousSeason = currentSeason - 1;
+
+        console.log(`Consultando temporadas ${currentSeason} y ${previousSeason}`);
+
         const [currentSeasonResponse, previousSeasonResponse] = await Promise.all([
             fetch(`${API_BASE_URL}/fixtures?league=${leagueId}&season=${currentSeason}`, {
                 headers: {
@@ -99,14 +103,13 @@ async function getMatches(leagueId) {
             })
         ]);
 
-        // Procesar las respuestas
         const responses = await Promise.all([
             currentSeasonResponse.json(),
             previousSeasonResponse.json()
         ]);
 
-        // Combinar los resultados de ambas temporadas
         let allMatches = [];
+
         responses.forEach(data => {
             if (data.response && Array.isArray(data.response)) {
                 allMatches = allMatches.concat(data.response);
@@ -119,34 +122,9 @@ async function getMatches(leagueId) {
         }
 
         return allMatches;
+
     } catch (error) {
         console.error('Error completo:', error);
-        const container = document.getElementById(`${leagueKey}-matches`);
-        if (container) {
-            if (error.message === 'API_KEY_INVALID') {
-                container.innerHTML = `
-                    <div class="error-message">
-                        <h3>Error de Autenticación</h3>
-                        <p>La API key no es válida. Por favor, registrarse en api-football.com y actualizar la API key en el código.</p>
-                        <p>Pasos para obtener una API key válida:</p>
-                        <ol>
-                            <li>Visitar <a href="https://www.api-football.com/" target="_blank">api-football.com</a></li>
-                            <li>Registrarse para obtener una cuenta</li>
-                            <li>Obtener la API key desde el dashboard</li>
-                            <li>Reemplazar la API key en el archivo main.js</li>
-                        </ol>
-                    </div>
-                `;
-            } else {
-                container.innerHTML = `
-                    <div class="error-message">
-                        <h3>Error al cargar los partidos</h3>
-                        <p>Por favor, intenta más tarde.</p>
-                        <p>Error: ${error.message}</p>
-                    </div>
-                `;
-            }
-        }
         return [];
     }
 }
@@ -306,4 +284,8 @@ document.addEventListener('DOMContentLoaded', () => {
         loadLeagueMatches('mundial_clubes', WORLD_CUPS.mundial_clubes);
         setInterval(() => loadLeagueMatches('mundial_clubes', WORLD_CUPS.mundial_clubes), 300000);
     }
+    else if (currentPage.includes('mundial-futbol.html')) {
+    loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol);
+    setInterval(() => loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol), 300000);
+}
 }); 
