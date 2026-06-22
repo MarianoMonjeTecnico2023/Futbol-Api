@@ -1,14 +1,17 @@
-// Configuración de la API
-const API_KEY = '7c6df79a321c144d149ac2214febf313'; // Necesitarás registrarte en api-football.com para obtener una API key
-const API_BASE_URL = 'https://v3.football.api-sports.io';
+// URL del backend
+// Local:
+const BACKEND_URL = 'https://server-futbol-5j1y.onrender.com';
 
-// IDs de las ligas que queremos mostrar
+// Cuando lo subas a Render, cambiás por ejemplo:
+// const BACKEND_URL = 'https://tu-backend.onrender.com';
+
 const WORLD_TOURNAMENTS = {
     'mundial_futbol': { id: 1, name: 'Mundial FIFA 2026' }
 };
+
 const ARGENTINE_LEAGUES = {
-    'primera_division': { id: 128, name: 'Primera División' }, // Liga Profesional Argentina
-    'primera_b': { id: 131, name: 'Primera B' }, // Primera B Nacional
+    'primera_division': { id: 128, name: 'Primera División' },
+    'primera_b': { id: 131, name: 'Primera B' },
     'copa_argentina': { id: 130, name: 'Copa Argentina' }
 };
 
@@ -38,20 +41,18 @@ const WORLD_CUPS = {
     'mundial_clubes': { id: 15, name: 'Mundial de Clubes FIFA' }
 };
 
-// Función para formatear la fecha
 function formatDate(dateString) {
-    const options = { 
-        year: 'numeric', 
-        month: 'long', 
+    const options = {
+        year: 'numeric',
+        month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit'
     };
-    
+
     return new Date(dateString).toLocaleDateString('es-ES', options);
 }
 
-// Función para crear una tarjeta de partido
 function createMatchCard(match) {
     return `
         <div class="match-card">
@@ -59,48 +60,40 @@ function createMatchCard(match) {
                 <span class="league-name">${match.league.name}</span>
                 <span class="match-date">${formatDate(match.fixture.date)}</span>
             </div>
+
             <div class="match-teams">
                 <div class="team">
                     <img src="${match.teams.home.logo}" alt="${match.teams.home.name}">
                     <span>${match.teams.home.name}</span>
                 </div>
+
                 <div class="match-score">
                     ${match.goals.home ?? 0} - ${match.goals.away ?? 0}
                 </div>
+
                 <div class="team">
                     <span>${match.teams.away.name}</span>
                     <img src="${match.teams.away.logo}" alt="${match.teams.away.name}">
                 </div>
             </div>
+
             <div class="match-info">
-                <span>${match.fixture.venue.name}</span>
+                <span>${match.fixture.venue.name ?? 'Estadio no informado'}</span>
             </div>
         </div>
     `;
 }
 
-// Función para obtener los partidos de una liga
 async function getMatches(leagueId) {
     try {
-        // Obtener todos los partidos de la temporada actual y la anterior
         const currentSeason = new Date().getFullYear();
         const previousSeason = currentSeason - 1;
 
-        console.log(`Consultando temporadas ${currentSeason} y ${previousSeason}`);
+        console.log(`Consultando backend temporadas ${currentSeason} y ${previousSeason}`);
 
         const [currentSeasonResponse, previousSeasonResponse] = await Promise.all([
-            fetch(`${API_BASE_URL}/fixtures?league=${leagueId}&season=${currentSeason}`, {
-                headers: {
-                    'x-rapidapi-host': 'v3.football.api-sports.io',
-                    'x-rapidapi-key': API_KEY
-                }
-            }),
-            fetch(`${API_BASE_URL}/fixtures?league=${leagueId}&season=${previousSeason}`, {
-                headers: {
-                    'x-rapidapi-host': 'v3.football.api-sports.io',
-                    'x-rapidapi-key': API_KEY
-                }
-            })
+            fetch(`${BACKEND_URL}/api/fixtures?league=${leagueId}&season=${currentSeason}`),
+            fetch(`${BACKEND_URL}/api/fixtures?league=${leagueId}&season=${previousSeason}`)
         ]);
 
         const responses = await Promise.all([
@@ -116,34 +109,27 @@ async function getMatches(leagueId) {
             }
         });
 
-        if (allMatches.length === 0) {
-            console.log('No se encontraron partidos para esta liga');
-            return [];
-        }
-
         return allMatches;
-
     } catch (error) {
-        console.error('Error completo:', error);
+        console.error('Error al obtener partidos desde el backend:', error);
         return [];
     }
 }
 
-// Función para cargar los partidos de una liga específica
 async function loadLeagueMatches(leagueKey, leagueData) {
     console.log('Cargando partidos para:', leagueKey, leagueData);
+
     const container = document.getElementById(`${leagueKey}-matches`);
-    
+
     if (!container) {
         console.error(`No se encontró el contenedor para ${leagueKey}`);
         return;
     }
 
-    // Mostrar mensaje de carga
     container.innerHTML = '<div class="loading">Cargando partidos...</div>';
 
     const matches = await getMatches(leagueData.id);
-    
+
     if (matches.length === 0) {
         container.innerHTML = `
             <div class="no-matches">
@@ -154,47 +140,45 @@ async function loadLeagueMatches(leagueKey, leagueData) {
         return;
     }
 
-    // Obtener la fecha actual
     const currentDate = new Date();
-    currentDate.setHours(23, 59, 59, 999); // Fin del día actual
+    currentDate.setHours(23, 59, 59, 999);
 
-    // Filtrar partidos hasta la fecha actual
     let filteredMatches = matches.filter(match => {
         const matchDate = new Date(match.fixture.date);
         return matchDate <= currentDate;
     });
 
-    // Si no hay partidos hasta la fecha actual, mostrar los últimos partidos jugados
     if (filteredMatches.length === 0) {
-        // Ordenar todos los partidos por fecha
         const allMatches = matches.sort((a, b) => new Date(b.fixture.date) - new Date(a.fixture.date));
-        // Tomar los últimos partidos jugados (los más recientes)
+
         filteredMatches = allMatches.filter(match => {
             const matchDate = new Date(match.fixture.date);
             return matchDate < currentDate;
         });
     }
 
-    // Ordenar los partidos por fecha de manera descendente (más recientes primero)
     const sortedMatches = filteredMatches.sort((a, b) => new Date(b.fixture.date) - new Date(a.fixture.date));
-    
-    // Agrupar partidos por mes y año
+
     const matchesByMonth = {};
+
     sortedMatches.forEach(match => {
         const date = new Date(match.fixture.date);
-        // Usamos el timestamp como clave para mantener el orden correcto
         const timestamp = date.getTime();
-        const monthYear = date.toLocaleString('es-ES', { month: 'long', year: 'numeric' });
+        const monthYear = date.toLocaleString('es-ES', {
+            month: 'long',
+            year: 'numeric'
+        });
+
         if (!matchesByMonth[timestamp]) {
             matchesByMonth[timestamp] = {
                 label: monthYear,
                 matches: []
             };
         }
+
         matchesByMonth[timestamp].matches.push(match);
     });
 
-    // Crear el HTML con las secciones por mes, ordenadas por fecha
     let html = '';
 
     if (sortedMatches.length === 0) {
@@ -205,7 +189,6 @@ async function loadLeagueMatches(leagueKey, leagueData) {
             </div>
         `;
     } else {
-        // Convertir el objeto a array y ordenar por timestamp (más reciente primero)
         const sortedMonths = Object.entries(matchesByMonth)
             .sort(([timestampA], [timestampB]) => Number(timestampB) - Number(timestampA));
 
@@ -214,16 +197,13 @@ async function loadLeagueMatches(leagueKey, leagueData) {
             html += monthData.matches.map(createMatchCard).join('');
         });
     }
-    
+
     container.innerHTML = html;
 }
 
-// Cargar los partidos cuando la página esté lista
 document.addEventListener('DOMContentLoaded', () => {
-    // Determinar qué ligas cargar basado en la página actual
     const currentPage = window.location.pathname;
-    
-    // Ligas Argentinas
+
     if (currentPage.includes('primera_division.html')) {
         loadLeagueMatches('primera_division', ARGENTINE_LEAGUES.primera_division);
         setInterval(() => loadLeagueMatches('primera_division', ARGENTINE_LEAGUES.primera_division), 300000);
@@ -233,9 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (currentPage.includes('copa_argentina.html')) {
         loadLeagueMatches('copa_argentina', ARGENTINE_LEAGUES.copa_argentina);
         setInterval(() => loadLeagueMatches('copa_argentina', ARGENTINE_LEAGUES.copa_argentina), 300000);
-    }
-    // Ligas Europeas
-    else if (currentPage.includes('premier_league.html')) {
+    } else if (currentPage.includes('premier_league.html')) {
         loadLeagueMatches('premier_league', EUROPEAN_LEAGUES.premier_league);
         setInterval(() => loadLeagueMatches('premier_league', EUROPEAN_LEAGUES.premier_league), 300000);
     } else if (currentPage.includes('laliga.html')) {
@@ -250,9 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (currentPage.includes('ligue1.html')) {
         loadLeagueMatches('ligue1', EUROPEAN_LEAGUES.ligue1);
         setInterval(() => loadLeagueMatches('ligue1', EUROPEAN_LEAGUES.ligue1), 300000);
-    }
-    // Copas Europeas
-    else if (currentPage.includes('champions_league.html')) {
+    } else if (currentPage.includes('champions_league.html')) {
         loadLeagueMatches('champions_league', EUROPEAN_CUPS.champions_league);
         setInterval(() => loadLeagueMatches('champions_league', EUROPEAN_CUPS.champions_league), 300000);
     } else if (currentPage.includes('copa_rey.html')) {
@@ -270,22 +246,17 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (currentPage.includes('coupe_france.html')) {
         loadLeagueMatches('coupe_france', EUROPEAN_CUPS.coupe_france);
         setInterval(() => loadLeagueMatches('coupe_france', EUROPEAN_CUPS.coupe_france), 300000);
-    }
-    // Copas Sudamericanas
-    else if (currentPage.includes('copa_libertadores.html')) {
+    } else if (currentPage.includes('copa_libertadores.html')) {
         loadLeagueMatches('copa_libertadores', SOUTH_AMERICAN_CUPS.copa_libertadores);
         setInterval(() => loadLeagueMatches('copa_libertadores', SOUTH_AMERICAN_CUPS.copa_libertadores), 300000);
     } else if (currentPage.includes('copa_sudamericana.html')) {
         loadLeagueMatches('copa_sudamericana', SOUTH_AMERICAN_CUPS.copa_sudamericana);
         setInterval(() => loadLeagueMatches('copa_sudamericana', SOUTH_AMERICAN_CUPS.copa_sudamericana), 300000);
-    }
-    // Mundial de Clubes
-    else if (currentPage.includes('mundialclubes.html')) {
+    } else if (currentPage.includes('mundialclubes.html')) {
         loadLeagueMatches('mundial_clubes', WORLD_CUPS.mundial_clubes);
         setInterval(() => loadLeagueMatches('mundial_clubes', WORLD_CUPS.mundial_clubes), 300000);
+    } else if (currentPage.includes('mundial-futbol.html')) {
+        loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol);
+        setInterval(() => loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol), 300000);
     }
-    else if (currentPage.includes('mundial-futbol.html')) {
-    loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol);
-    setInterval(() => loadLeagueMatches('mundial_futbol', WORLD_TOURNAMENTS.mundial_futbol), 300000);
-}
-}); 
+});
