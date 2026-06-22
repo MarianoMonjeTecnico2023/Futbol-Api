@@ -2,9 +2,6 @@
 // Local:
 const BACKEND_URL = 'https://server-futbol-5j1y.onrender.com';
 
-// Cuando lo subas a Render, cambiás por ejemplo:
-// const BACKEND_URL = 'https://tu-backend.onrender.com';
-
 const WORLD_TOURNAMENTS = {
     'mundial_futbol': { id: 1, name: 'Mundial FIFA 2026' }
 };
